@@ -87,7 +87,7 @@ First release, as nes-tv.
 - Shell commands in the quest log show what they do, without leading settings, `cd` steps or full paths.
 - A text version of the pane for terminals.
 
-[0.6.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/12
+[0.6.0]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/10
 [0.4.2]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.4.2
 [0.4.1]: https://github.com/asyrewicze/pixel-tv-cc/pull/4
