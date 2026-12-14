@@ -63,6 +63,38 @@ const KIND_COLOR: Record<LogEntry['kind'], string> = {
   info: '#b8b8f8',
 }
 
+/** Where a prompt came from, as `prompt.submit`'s `e.origin` carries it. */
+export type Origin = { kind: string; asUser?: boolean } | undefined
+
+// Sources that carry the person's own words.
+const PERSON = new Set(['composer', 'bridge', 'sdk', 'slack-ping', 'auto-continuation'])
+// Other sessions and agents talking to this one.
+const ALLIES = new Set(['peer', 'peer-send-message', 'coordinator', 'observer', 'observer-activity', 'projects-relay'])
+
+/**
+ * The quest log's line for a prompt: the person's own words as a P1 line, and
+ * what Claude Code sends itself (a task's notification, another session's or a
+ * subagent's message, a schedule firing) as a line in words, never its raw markup.
+ */
+export const heard = (text: string, origin: Origin): Pick<LogEntry, 'text' | 'kind'> => {
+  const flat = text.replace(/\s+/g, ' ').trim()
+  const kind = origin?.kind
+  // an unstamped turn is the person's unless it opens with the engine's own markup
+  const tag = /^<([a-z][a-z-]*)[\s>]/.exec(flat)?.[1]
+  if (kind === 'task-notification' || tag === 'task-notification') {
+    const summary = /<summary>\s*([^<]*?)\s*<\/summary>/.exec(text)?.[1]
+    return { text: summary ? `NEWS: ${summary}` : 'NEWS: A TASK REPORTS BACK', kind: 'info' }
+  }
+  if ((kind !== undefined && ALLIES.has(kind)) || tag === 'agent-message' || tag === 'teammate-message') {
+    return { text: 'AN ALLY SENDS WORD', kind: 'info' }
+  }
+  if (kind === 'scheduled-trigger') return { text: 'A SCHEDULED QUEST BEGINS', kind: 'info' }
+  if (kind === undefined || kind === 'unclassified' || PERSON.has(kind) || (kind === 'plugin' && origin?.asUser === true)) {
+    return { text: `P1: ${flat}`, kind: 'player' }
+  }
+  return { text: 'A MESSAGE ARRIVES', kind: 'info' } // a channel, or a plugin's own message
+}
+
 export const logHeight = (lines: number) => 26 + lines * LINE + 8
 
 export const logSvg = (entries: readonly LogEntry[], lines: number, now: number) => {

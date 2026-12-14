@@ -28,6 +28,28 @@ export const fitLabel = (text: string, max: number) => {
 /** First few words of a text, for a label. */
 export const firstWords = (text: string, n = 4) => text.trim().split(/\s+/).slice(0, n).join(' ')
 
+/**
+ * A model id or alias as a short tag the pixel font can draw: `claude-haiku-5-5`
+ * and `us.anthropic.claude-haiku-5-5-v1:0` read `HAIKU 5.5`, `opus[1m]` reads `OPUS`.
+ */
+export const modelTag = (model: string | undefined) => {
+  if (!model) return ''
+  const m = model
+    .toLowerCase()
+    .replace(/\[[^\]]*\]/g, '') // [1m] and the like
+    .replace(/^.*[/.]anthropic\./, '') // a cloud provider's prefix
+    .replace(/^anthropic\./, '')
+    .replace(/^claude-/, '')
+    .replace(/[@:].*$/, '')
+    .replace(/-v\d+$/, '')
+    .replace(/-\d{8}$/, '') // a date stamp
+  const named = /^([a-z]+)(?:-(\d+))?(?:-(\d+))?/.exec(m) // haiku-5-5
+  const older = /^(\d+)(?:-(\d+))?-([a-z]+)/.exec(m) // 3-5-sonnet
+  const [family, major, minor] = named ? [named[1], named[2], named[3]] : older ? [older[3], older[1], older[2]] : [m, undefined, undefined]
+  const version = major ? (minor ? `${major}.${minor}` : major) : ''
+  return clean(`${family} ${version}`).replace(/\s+/g, ' ').trim()
+}
+
 /** Every background task id a task notification names (`<task-id>` tags). */
 export const taskIdsIn = (text: string) => [...text.matchAll(/<task-id>\s*([^<\s]+)\s*<\/task-id>/g)].map(m => m[1]!)
 
@@ -95,8 +117,13 @@ export const floorSvg = (players: readonly Player[]) => {
     }
     svg += `<g transform="translate(${x} ${y})">${seatedArt(c)}</g>`
     svg += pad(cx, SIT - 10, `mash${i % 2 ? ' mash2' : ''}`)
+    // the tag above the head: P1, and for an agent the model it runs on
     const tag = `P${i + 1}`
-    svg += textEl(tag, Math.round(cx - textW(tag, 1.5) / 2), y - 10, '#f8b800', 1.5)
+    const model = fitLabel(modelTag(p.model), maxChars - tag.length - 1)
+    const head = model ? `${tag} ${model}` : tag
+    const hx = Math.round(cx - textW(head, 1.5) / 2)
+    svg += textEl(tag, hx, y - 10, '#f8b800', 1.5)
+    if (model) svg += textEl(model, hx + (tag.length + 1) * 6, y - 10, '#7cb8b8', 1.5)
     const label = fitLabel(p.label, maxChars) || p.kind.toUpperCase()
     svg += textEl(label, Math.round(cx - textW(label, 1.5) / 2), LABEL_Y, '#fcfcfc', 1.5)
   })
@@ -114,4 +141,4 @@ export const floorSvg = (players: readonly Player[]) => {
 export const floorAlt = (players: readonly Player[]) =>
   players.length === 0
     ? 'Nobody is playing.'
-    : `Playing: ${players.map((p, i) => `P${i + 1} ${p.label}`).join(', ')}.`
+    : `Playing: ${players.map((p, i) => `P${i + 1} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(', ')}.`

@@ -5,8 +5,8 @@ import type { LogEntry, Player, Reading, Sample } from '../types'
 import { chartAlt, chartSvg, CHART_H } from './chart'
 import { makeColors } from './make-colors.js'
 import { drawsThemes, GAP, layoutFor, opensUnasked } from './layout'
-import { firstWords, MAX_PLAYERS, pickCharacter, taskIdsIn } from './players'
-import { describe, logAlt, logHeight, logSvg } from './questlog'
+import { firstWords, MAX_PLAYERS, modelTag, pickCharacter, taskIdsIn } from './players'
+import { describe, heard, logAlt, logHeight, logSvg } from './questlog'
 import { SCENE } from './scene'
 import { tvAlt, tvSvg } from './tv'
 
@@ -205,7 +205,7 @@ export const register: Register = on => {
     const started = await next(e)
     const id = started.deny === undefined ? (started.agentId ?? e.resume?.agentId) : undefined
     if (id !== undefined && !finished.has(id)) {
-      await seat($, { id, kind: 'agent', label: e.name || e.description || e.subagentType })
+      await seat($, { id, kind: 'agent', label: e.name || e.description || e.subagentType, model: started.model })
     }
     return started
   }).catch(($, e, next) => next(e)) // the floor never blocks a spawn
@@ -278,8 +278,8 @@ export const register: Register = on => {
     // firing sits down for the turn it starts.
     if (e.origin?.kind === 'task-notification') await unseat($, taskIdsIn(e.text))
     if (e.origin?.kind === 'scheduled-trigger') await seat($, { id: `task-${now}`, kind: 'task', label: firstWords(e.text) || 'SCHEDULED' })
-    const said = e.command ? `/${e.command.name ?? ''}`.trim() : e.text
-    await push($, entry(`P1: ${said.replace(/\s+/g, ' ').trim()}`, 'player', now))
+    const line = e.command ? { text: `P1: /${e.command.name ?? ''}`.trim(), kind: 'player' as const } : heard(e.text, e.origin)
+    await push($, entry(line.text, line.kind, now))
     return next(e)
   }).catch(($, e, next) => next(e)) // the log never blocks a prompt
 
@@ -416,7 +416,7 @@ export const register: Register = on => {
         <Text color={color(r.five?.percent)}>5HR  {bar(r.five?.percent)}</Text>
         <Text color={color(r.seven?.percent)}>7DAY {bar(r.seven?.percent)}</Text>
         <Text color={color(r.ctx?.percent)}>CTX  {bar(r.ctx?.percent)}</Text>
-        {seated.length > 0 && <Text color="yellow">PLAYERS {seated.map((p, i) => `P${i + 1} ${p.label}`).join(' · ').slice(0, 60)}</Text>}
+        {seated.length > 0 && <Text color="yellow">PLAYERS {seated.map((p, i) => `P${i + 1} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(' · ').slice(0, 60)}</Text>}
         {(await read($, log)).slice(-6).map(one => (
           <Text dimColor={one.kind === 'tool'} color={one.status === 'fail' ? 'red' : one.kind === 'done' ? 'yellow' : undefined}>
             {one.text.slice(0, 60)}
@@ -438,7 +438,7 @@ async function push($: EngineInterface, item: LogEntry) {
 }
 
 /** Seat a player on the floor, once; it's decoration, so it never gets in the way. */
-async function seat($: EngineInterface, p: Pick<Player, 'id' | 'kind' | 'label' | 'owner'>) {
+async function seat($: EngineInterface, p: Pick<Player, 'id' | 'kind' | 'label' | 'owner' | 'model'>) {
   if (p.kind === 'shell') seatedShells.add(p.id)
   try {
     const now = await $.clock.now()

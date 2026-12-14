@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { frame } from '../hooks/font'
-import { fitLabel, floorSvg, pickCharacter, taskIdsIn } from '../hooks/players'
+import { fitLabel, floorSvg, modelTag, pickCharacter, taskIdsIn } from '../hooks/players'
 
 const PANE = {
   plugin: 'pixel-tv',
@@ -63,7 +63,7 @@ test('a subagent sits down when it starts and gets up when its turn ends', async
   expect(await tvAlt($)).toContain('Nobody is playing.')
 
   await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
-  expect(await tvAlt($)).toContain('Playing: P1 Find theme files.')
+  expect(await tvAlt($)).toContain('Playing: P1 Find theme files (HAIKU).') // the model agent.spawn answered
 
   await $.turn.complete({ ...DONE, agentId: 'a1' } as any)
   expect(await tvAlt($)).toContain('Nobody is playing.')
@@ -176,4 +176,21 @@ test('a shell missing from the in-flight list when a turn stops gets up', async 
 
 test('the floor is a titled window like the chart and the quest log', () => {
   expect(floorSvg([]).svg).toContain(frame(320, 82, 'RUNNING AGENTS'))
+})
+
+test('model ids and aliases read as a short tag', () => {
+  expect(modelTag('claude-haiku-5-5')).toBe('HAIKU 5.5')
+  expect(modelTag('claude-opus-5-5[1m]')).toBe('OPUS 5.5')
+  expect(modelTag('us.anthropic.claude-sonnet-5-5-v1:0')).toBe('SONNET 5.5')
+  expect(modelTag('claude-3-5-sonnet-20241022')).toBe('SONNET 3.5')
+  expect(modelTag('haiku')).toBe('HAIKU')
+  expect(modelTag(undefined)).toBe('')
+})
+
+test("an agent's model sits beside its P tag; a shell has none", () => {
+  const p = (id: string, character: string, model?: string) => ({ id, label: id, kind: 'agent' as const, character, since: 0, model })
+  const withModel = floorSvg([p('a', 'penguin', 'claude-haiku-5-5')]).svg
+  const without = floorSvg([p('a', 'penguin')]).svg
+  expect(withModel).toContain('fill="#7cb8b8"') // the model's tag
+  expect(without).not.toContain('fill="#7cb8b8"')
 })

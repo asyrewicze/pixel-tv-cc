@@ -27,6 +27,8 @@ export type Player = {
   since: number
   /** for a shell a subagent started: that agent's id, so the shell leaves with it */
   owner?: string
+  /** for an agent: the model it runs on, as `agent.spawn` answered it (an id or an alias) */
+  model?: string
 }
 
 declare module 'claude-code' {

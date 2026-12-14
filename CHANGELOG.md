@@ -2,6 +2,16 @@
 
 All notable changes to Pixel TV are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.6.0] - 2026-12-14
+
+### Added
+
+- Each subagent's player shows the model it runs on beside its tag, such as `P1 HAIKU 5.5`. The terminal's `PLAYERS` line and the TV's alt text name it too ([#12](https://github.com/asyrewicze/pixel-tv-cc/pull/12)).
+
+### Fixed
+
+- The quest log no longer shows task notifications and messages from subagents or other sessions as raw `P1: <task-notification>` lines. Only your own messages are `P1` lines. A finished task shows its summary as `NEWS: …`, a message from another agent shows as `AN ALLY SENDS WORD`, and a scheduled task as `A SCHEDULED QUEST BEGINS` ([#11](https://github.com/asyrewicze/pixel-tv-cc/issues/11), [#12](https://github.com/asyrewicze/pixel-tv-cc/pull/12)).
+
 ## [0.5.0] - 2026-12-14
 
 ### Added
@@ -73,6 +83,7 @@ First release, as nes-tv.
 - Shell commands in the quest log show what they do, without leading settings, `cd` steps or full paths.
 - A text version of the pane for terminals.
 
+[0.6.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/12
 [0.5.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/10
 [0.4.2]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.4.2
 [0.4.1]: https://github.com/asyrewicze/pixel-tv-cc/pull/4
