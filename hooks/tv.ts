@@ -1,7 +1,8 @@
-// The TV and console, drawn as one SVG with a tiny 3x5 pixel font.
+// The TV and the players on the floor in front of it, drawn as one SVG with a tiny 3x5 pixel font.
 
-import type { Reading } from '../types'
+import type { Player, Reading } from '../types'
 import { textEl } from './font'
+import { floorAlt, floorSvg } from './players'
 
 const barColor = (p: number) => (p >= 80 ? '#f83800' : p >= 50 ? '#f8b800' : '#58d854')
 
@@ -33,7 +34,8 @@ const row = (y: number, label: string, pct: number | undefined, sub: string) => 
   return out
 }
 
-export const tvSvg = (r: Reading, now: number) => {
+export const tvSvg = (r: Reading, now: number, players: readonly Player[] = []) => {
+  const floor = floorSvg(players)
   const ctxSub =
     r.ctx?.tokens !== undefined ? `${k(r.ctx.tokens)} / ${k(r.ctx.window)} TOKENS` : r.ctx ? `${k(r.ctx.window)} WINDOW` : 'NO SIGNAL'
   const screen =
@@ -56,12 +58,11 @@ export const tvSvg = (r: Reading, now: number) => {
 .cursor{animation:blink 2s steps(1) infinite}
 .roll{animation:roll 7s steps(7) infinite}
 .tip{animation:blink 2s steps(1) infinite}.tip2{animation:blink 2s steps(1) infinite;animation-delay:-1s}
-.led{animation:glow 4s steps(2) infinite}
 .flick{animation:flick 10s steps(1) infinite}
 @keyframes blink{50%{opacity:0}}
 @keyframes roll{from{transform:translateY(-30px)}to{transform:translateY(170px)}}
-@keyframes glow{50%{opacity:.55}}
 @keyframes flick{0%{opacity:.06}50%{opacity:.03}}
+${floor.css}
 </style>
 ${ant}
 <rect x="134" y="22" width="52" height="10" fill="#383838"/>
@@ -89,38 +90,12 @@ ${textEl('CH 3', 260, 54, '#f8b800', 1.5)}
 ${grille}
 <!-- legs -->
 <rect x="40" y="214" width="16" height="12" fill="#1c0c00"/><rect x="264" y="214" width="16" height="12" fill="#1c0c00"/>
-<!-- cable from console to the tv -->
-<path d="M300 150h12v122h-16" fill="none" stroke="#1c1c1c" stroke-width="4"/>
-<!-- console -->
-<rect x="66" y="232" width="232" height="66" fill="#202020"/>
-<rect x="70" y="236" width="224" height="58" fill="#bcbcbc"/>
-<rect x="70" y="236" width="224" height="4" fill="#e4e4e4"/>
-<rect x="70" y="262" width="224" height="32" fill="#9c9c9c"/>
-<rect x="70" y="262" width="224" height="3" fill="#202020"/>
-<!-- cartridge slot with a cart in it -->
-<rect x="130" y="242" width="104" height="16" fill="#383838"/>
-<rect x="144" y="226" width="76" height="22" fill="#545454"/>
-<rect x="152" y="230" width="60" height="12" fill="#a80020"/>
-${textEl('USAGE', 162, 233, '#fcfcfc', 1.5)}
-<!-- power and reset -->
-<rect x="84" y="272" width="22" height="10" fill="#202020"/><rect x="86" y="274" width="18" height="6" fill="#d8d8d8"/>
-<rect x="114" y="272" width="22" height="10" fill="#202020"/><rect x="116" y="274" width="18" height="6" fill="#d8d8d8"/>
-<rect class="led" x="78" y="275" width="4" height="4" fill="#f83800"/>
-${textEl('POWER', 84, 285, '#202020', 1)}${textEl('RESET', 114, 285, '#202020', 1)}
-<!-- controller ports -->
-<rect x="236" y="272" width="16" height="12" fill="#202020"/><rect x="258" y="272" width="16" height="12" fill="#202020"/>
-<!-- controller -->
-<path d="M244 284v12h-200" fill="none" stroke="#202020" stroke-width="3"/>
-<rect x="4" y="282" width="60" height="28" fill="#202020"/>
-<rect x="6" y="284" width="56" height="24" fill="#bcbcbc"/>
-<rect x="10" y="290" width="16" height="16" fill="#202020"/>
-<rect x="14" y="292" width="8" height="12" fill="#545454"/><rect x="12" y="294" width="12" height="8" fill="#545454"/>
-<rect x="30" y="296" width="6" height="3" fill="#545454"/><rect x="38" y="296" width="6" height="3" fill="#545454"/>
-<rect x="46" y="293" width="6" height="6" fill="#a80020"/><rect x="54" y="293" width="6" height="6" fill="#a80020"/>
+<!-- the floor: players, or idle controllers -->
+${floor.svg}
 </svg>`
 }
 
-export const tvAlt = (r: Reading) => {
+export const tvAlt = (r: Reading, players: readonly Player[] = []) => {
   const p = (n?: number) => (n === undefined ? 'no reading' : `${Math.round(n)}%`)
-  return `A pixel TV and console. 5-hour usage ${p(r.five?.percent)}, 7-day usage ${p(r.seven?.percent)}, context ${p(r.ctx?.percent)}.`
+  return `A pixel TV. 5-hour usage ${p(r.five?.percent)}, 7-day usage ${p(r.seven?.percent)}, context ${p(r.ctx?.percent)}. ${floorAlt(players)}`
 }

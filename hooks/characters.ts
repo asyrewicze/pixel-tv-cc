@@ -270,3 +270,34 @@ export const parade = () => {
   }
   return { svg, css, order }
 }
+
+// -- seated players ----------------------------------------------------------
+// The same five characters, sitting down with a controller: the TV pane's floor
+// seats one for each subagent, background shell or scheduled task at work.
+
+export type SeatedCharacter = {
+  id: string
+  rows: string[]
+  pal: Record<string, string>
+  /** size of one art pixel in the TV drawing */
+  s: number
+  css: string
+}
+
+const byId = (id: string) => CHARACTERS.find(c => c.id === id)!
+
+export const SEATED: SeatedCharacter[] = [
+  { ...pick('penguin'), rows: [...PENGUIN, '..oooo..oooo....'] },
+  { ...pick('knight'), rows: [...KNIGHT_TOP, '..sllllllll.....', '.SSS....SSS.....'] },
+  { ...pick('plumber'), rows: [...PLUMBER_TOP, '..tttttttttt....', '.BBB......BBB...'] },
+  { ...pick('dragon'), rows: DRAGON_A },
+  { ...pick('monster'), rows: [...MONSTER_TOP, '...pppppppppppppppp...', '..ccPPPP......PPPPcc..'], s: 1.5 },
+]
+
+function pick(id: string) {
+  const c = byId(id)
+  return { id: c.id, pal: c.pal, s: 2, css: c.css }
+}
+
+/** The seated character's art as SVG paths at the origin, `s` units a pixel. */
+export const seatedArt = (c: SeatedCharacter) => sprite(c.rows, c.pal, c.s)

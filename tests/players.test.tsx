@@ -1,0 +1,179 @@
+import { expect, test } from 'claude-code/testing'
+
+import { frame } from '../hooks/font'
+import { fitLabel, floorSvg, pickCharacter, taskIdsIn } from '../hooks/players'
+
+const PANE = {
+  plugin: 'pixel-tv',
+  component: 'Pane',
+  requestId: 'pixel-tv',
+  props: {
+    title: 'Usage TV',
+    isFocused: false,
+    bodyColumns: 40,
+    placement: 'dock',
+    scroll: { offset: 0, bodyRows: 38 },
+    view: {},
+  },
+} as const
+
+const DONE = { answer: 'done', durationMs: 1000, isAborted: false, turnId: 't1', reason: 'answer', category: null, explanation: null, text: 'done' }
+
+const engine = (on: any, running: string[] = [], now = () => Date.parse('2029-12-31T20:00:00Z')) => {
+  on('command.register', () => ({ value: { command: 'tv' } }))
+  on('ui.open', () => ({ value: { isPlaced: true } }))
+  on('clock.every', () => ({ value: {} }))
+  on('clock.now', () => ({ value: now() }))
+  on('ui.log', () => ({ value: undefined }))
+  on('session.usage', () => ({ value: { startedAt: 0, context: { tokens: 1000, window: 200000, percent: 1 }, rateLimits: [] } }))
+  on('session.start', (_: unknown, e: any) => ({ cwd: e.cwd }))
+  on('store.get', () => ({ value: undefined }))
+  on('store.set', () => ({ value: undefined }))
+  on('agent.list', () => ({
+    value: running.map(id => ({ id, description: `agent ${id}`, type: 'Explore', status: 'running', kind: 'local_agent' })),
+  }))
+  on('agent.spawn', () => ({ model: 'haiku', agentId: 'a1' }))
+  on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
+  on('turn.start', (_: unknown, e: any) => ({ turnId: e.turnId }))
+  on('tool.call', (_: unknown, e: any) => ({
+    result: e.tool === 'Bash' && e.run_in_background ? { stdout: '', stderr: '', interrupted: false, backgroundTaskId: 'shell-7' } : {},
+  }))
+  on('turn.complete', (_: unknown, e: any) => ({ text: e.text }))
+  on('session.append', (_: unknown, e: any, next: any) => next(e))
+}
+
+const notice = (id: string, agentId?: string) => ({
+  message: { type: 'user', role: 'user', content: [{ type: 'text', text: `<task-notification>\n<task-id>${id}</task-id>\n<status>completed</status>\n</task-notification>` }] },
+  door: 'delivery',
+  origin: { kind: 'task-notification' },
+  uuid: `row-${id}`,
+  ...(agentId ? { agentId } : {}),
+})
+
+const tvAlt = async ($: any) => {
+  const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+  const alt = String((await ui.find({ type: 'Svg' }))?.props?.alt)
+  await ui.unmount()
+  return alt
+}
+
+test('a subagent sits down when it starts and gets up when its turn ends', async ($, on) => {
+  engine(on, ['a1'])
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+
+  await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
+  expect(await tvAlt($)).toContain('Playing: P1 Find theme files.')
+
+  await $.turn.complete({ ...DONE, agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test('a background shell sits down and its task notification gets it up', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+
+  await $.tool.call({ tool: 'Bash', command: 'npm run dev', description: 'Start the dev server', run_in_background: true })
+  await $.tool.call({ tool: 'Bash', command: 'ls' }) // a foreground one doesn't sit
+  expect(await tvAlt($)).toContain('Playing: P1 Start the dev server.')
+
+  await $.prompt.submit({
+    text: '<task-notification><task-id>shell-7</task-id><status>completed</status></task-notification>',
+    origin: { kind: 'task-notification' },
+  } as any)
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test('the terminal TV lists the players', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'terminal', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'npm test -- --watch', run_in_background: true })
+
+  const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+  expect((await ui.find({ type: 'Text', text: /PLAYERS/ }))?.text).toContain('P1 npm test --')
+  await ui.unmount()
+})
+
+test('labels fit the pixel font and their seat', () => {
+  expect(fitLabel('Find theme files', 30)).toBe('FIND THEME FILES')
+  expect(fitLabel('Investigate the flaky auth tests', 12)).toBe('INVESTIGAT..')
+  expect(fitLabel('émoji ✨ name', 20)).toBe('MOJI NAME')
+})
+
+test('each newcomer gets a character nobody at the table has', () => {
+  const p = (character: string) => ({ id: character, label: '', kind: 'agent' as const, character, since: 0 })
+  expect(pickCharacter([])).toBe('penguin')
+  expect(pickCharacter([p('penguin')])).toBe('knight')
+  expect(pickCharacter([p('knight')])).toBe('penguin')
+})
+
+test('task notifications name their task ids', () => {
+  expect(taskIdsIn('<task-notification>\n<task-id>b123</task-id>\n<status>killed</status>')).toEqual(['b123'])
+  expect(taskIdsIn('nothing here')).toEqual([])
+})
+
+test('past three players the floor shows how many wait', () => {
+  const four = ['penguin', 'knight', 'plumber', 'dragon'].map((c, i) => ({ id: `${i}`, label: `job ${i}`, kind: 'agent' as const, character: c, since: 0 }))
+  const { svg, css } = floorSvg(four)
+  expect(css).toContain('.mash{')
+  // the dragon (4th) is waiting, so its colors aren't needed
+  expect(css).not.toContain('.dg{')
+  expect(svg.length).toBeGreaterThan(0)
+})
+
+test("a subagent's background shell gets up when its notification reaches the subagent", async ($, on) => {
+  engine(on, ['a1'])
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'sleep 55', description: 'Wait 55 seconds', run_in_background: true, agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('P1 Wait 55 seconds')
+
+  await $.session.append(notice('shell-7', 'a1') as any)
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test("a subagent's shell leaves with the subagent when no notification comes", async ($, on) => {
+  const running = ['a1']
+  let now = Date.parse('2029-12-31T20:00:00Z')
+  engine(on, running, () => now)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'sleep 55', run_in_background: true, agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('P1 sleep 55')
+
+  // the subagent is gone a minute later; the next tidy takes its shell too
+  running.length = 0
+  now += 60_000
+  await $.turn.complete({ ...DONE, agentId: 'a1' } as any)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true }) // a reload tidies at start
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test('/tv clear empties the floor', async ($, on) => {
+  engine(on)
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'npm run dev', run_in_background: true })
+  const cleared = await $.command.run({ command: 'tv', args: 'clear' } as any)
+  expect(cleared.text).toContain('Cleared 1 player')
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test('a shell missing from the in-flight list when a turn stops gets up', async ($, on) => {
+  let now = Date.parse('2029-12-31T20:00:00Z')
+  engine(on, [], () => now)
+  on('classic.Stop', () => ({}))
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.tool.call({ tool: 'Bash', command: 'sleep 55', description: 'Sleep for 55 seconds', run_in_background: true })
+  now += 10_000
+
+  // still in flight, or the engine didn't say: it stays
+  await $.classic.Stop({ stop_hook_active: false, background_tasks: [{ id: 'shell-7', type: 'shell', status: 'running', description: '' }] })
+  await $.classic.Stop({ stop_hook_active: false })
+  expect(await tvAlt($)).toContain('P1 Sleep for 55 seconds')
+
+  // gone from the list: it gets up even though its notification never came
+  await $.classic.Stop({ stop_hook_active: false, background_tasks: [] })
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+})
+
+test('the floor is a titled window like the chart and the quest log', () => {
+  expect(floorSvg([]).svg).toContain(frame(320, 82, 'RUNNING AGENTS'))
+})

@@ -1,10 +1,11 @@
 import { atom, read, update } from 'claude-code'
 import type { EngineInterface, Register, SessionContextUsage, SessionRateLimit, ThemeSetArgs, ThemeSound } from 'claude-code'
 
-import type { LogEntry, Reading, Sample } from '../types'
+import type { LogEntry, Player, Reading, Sample } from '../types'
 import { chartAlt, chartSvg, CHART_H } from './chart'
 import { makeColors } from './make-colors.js'
 import { drawsThemes, GAP, layoutFor, opensUnasked } from './layout'
+import { firstWords, MAX_PLAYERS, pickCharacter, taskIdsIn } from './players'
 import { describe, logAlt, logHeight, logSvg } from './questlog'
 import { SCENE } from './scene'
 import { tvAlt, tvSvg } from './tv'
@@ -14,6 +15,12 @@ const reading = atom({ plugin: 'pixel-tv', key: 'reading' } as const, {}, { shap
 const tick = atom({ plugin: 'pixel-tv', key: 'tick' } as const, 0)
 const samples = atom({ plugin: 'pixel-tv', key: 'samples' } as const, [], { shape: 'samples-1' })
 const log = atom({ plugin: 'pixel-tv', key: 'log' } as const, [], { shape: 'log-1' })
+const players = atom({ plugin: 'pixel-tv', key: 'players' } as const, [], { shape: 'players-1' })
+
+// Agents whose turn ended before their spawn hook seated them, so it doesn't.
+const finished = new Set<string>()
+// The background shells seated now, so the row watcher skips rows when there are none.
+const seatedShells = new Set<string>()
 
 // The 5-hour samples outlive the session ($.store), since the window spans sessions.
 const STORE_KEY = 'samples-5h-v1'
@@ -161,7 +168,7 @@ export const register: Register = on => {
       await update($, log, list => [...list, entry('* NEW GAME *  PRESS START', 'info', startAt)])
     }
 
-    await $.command.register({ name: 'tv', description: 'Turn on the 8-bit usage TV' })
+    await $.command.register({ name: 'tv', description: 'Turn on the 8-bit usage TV; /tv clear empties the floor', argumentHint: '[clear]' })
     await $.command.register({ name: 'pixel-theme', description: 'Turn the 8-bit theme on or off: /pixel-theme on | off' })
     // Open the pane unasked only where it's a sidebar: the desktop app docks it
     // beside the chat. A desktop session can start before its surface attaches
@@ -172,7 +179,9 @@ export const register: Register = on => {
     // Recount the "resets in" lines once a minute.
     $.clock.every(60_000, async () => {
       await update($, tick, n => n + 1)
+      await tidyPlayers($)
     })
+    await tidyPlayers($)
 
     return next(e)
   })
@@ -189,10 +198,86 @@ export const register: Register = on => {
     return next(e)
   })
 
+  // ---- the players on the floor ----
+
+  // A subagent, teammate or workflow agent sits down when it starts...
+  on('agent.spawn', async ($, e, next) => {
+    const started = await next(e)
+    const id = started.deny === undefined ? (started.agentId ?? e.resume?.agentId) : undefined
+    if (id !== undefined && !finished.has(id)) {
+      await seat($, { id, kind: 'agent', label: e.name || e.description || e.subagentType })
+    }
+    return started
+  }).catch(($, e, next) => next(e)) // the floor never blocks a spawn
+
+  // ...or when a resting one wakes for another turn.
+  on('turn.start', async ($, e, next) => {
+    if (e.agentId !== undefined) {
+      const id = e.agentId
+      finished.delete(id)
+      try {
+        const seated = (await read($, players)).some(p => p.id === id)
+        if (!seated) {
+          const info = (await $.agent.list()).find(one => one.id === id)
+          if (info) await seat($, { id, kind: 'agent', label: info.name || info.description || info.type })
+        }
+      } catch {
+        // decoration
+      }
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // A background shell sits down once it's running in the background.
+  on('tool.call', { tool: 'Bash' }, async ($, e, next) => {
+    const ran = await next(e)
+    // read loosely: the Bash result's typing depends on which tool types are laid
+    const out = ran.deny === undefined ? (ran.result as { backgroundTaskId?: unknown } | undefined) : undefined
+    const taskId = typeof out?.backgroundTaskId === 'string' ? out.backgroundTaskId : undefined
+    if (taskId) {
+      await seat($, { id: taskId, kind: 'shell', label: e.description || firstWords(e.command, 3), ...(e.agentId ? { owner: e.agentId } : {}) })
+    }
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // A shell's end is told by a notification row naming its <task-id>, in the
+  // main conversation or, for a subagent's shell, in that subagent's: watch
+  // every row while a shell is seated.
+  on('session.append', async ($, e, next) => {
+    if (seatedShells.size > 0) {
+      const ours = taskIdsIn(rowText(e.message)).filter(id => seatedShells.has(id))
+      if (ours.length > 0) await unseat($, ours)
+    }
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
+  // Stopping a task gets it up.
+  on('tool.call', { tool: 'TaskStop' }, async ($, e, next) => {
+    const ran = await next(e)
+    const id = e.task_id ?? e.shell_id
+    if (id && ran.deny === undefined && ran.isError !== true) await unseat($, [id])
+    return ran
+  }).catch(($, e, next) => next(e))
+
+  // Whenever a turn stops, the engine lists the background work still in flight:
+  // a seated shell missing from that list has ended, whatever became of its notice.
+  on('classic.Stop', async ($, e, next) => {
+    await dropEndedShells($, e.background_tasks)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+  on('classic.SubagentStop', async ($, e, next) => {
+    await dropEndedShells($, e.background_tasks)
+    return next(e)
+  }).catch(($, e, next) => next(e))
+
   // ---- the quest log ----
 
   on('prompt.submit', async ($, e, next) => {
     const now = await $.clock.now()
+    // The floor: a task's notification says it ended; a scheduled task or /loop
+    // firing sits down for the turn it starts.
+    if (e.origin?.kind === 'task-notification') await unseat($, taskIdsIn(e.text))
+    if (e.origin?.kind === 'scheduled-trigger') await seat($, { id: `task-${now}`, kind: 'task', label: firstWords(e.text) || 'SCHEDULED' })
     const said = e.command ? `/${e.command.name ?? ''}`.trim() : e.text
     await push($, entry(`P1: ${said.replace(/\s+/g, ' ').trim()}`, 'player', now))
     return next(e)
@@ -221,7 +306,14 @@ export const register: Register = on => {
   }).catch(($, e, next) => next(e)) // the log never blocks a tool
 
   on('turn.complete', async ($, e, next) => {
-    if (e.agentId !== undefined) return next(e) // a subagent's turn, not the main quest
+    if (e.agentId !== undefined) {
+      // a subagent's turn, not the main quest: it gets up from the floor
+      finished.add(e.agentId)
+      await unseat($, [e.agentId])
+      return next(e)
+    }
+    // the main turn ended: a scheduled task it ran for gets up
+    await update($, players, list => list.filter(p => p.kind !== 'task')).catch(() => undefined)
     const now = await $.clock.now()
     const list = await read($, log)
     const lastPlayer = list.map(one => one.kind).lastIndexOf('player')
@@ -256,7 +348,12 @@ export const register: Register = on => {
     return { text: 'Pixel theme on.' }
   })
 
-  on('command.run', { command: 'tv' }, async $ => {
+  on('command.run', { command: 'tv' }, async ($, e) => {
+    if (e.args.trim().toLowerCase() === 'clear') {
+      const list = await read($, players)
+      await unseat($, list.map(p => p.id))
+      return { text: list.length === 0 ? 'Nobody was on the floor.' : `Cleared ${list.length} player${list.length === 1 ? '' : 's'} from the floor.` }
+    }
     await $.ui.open({ id: PANE, title: 'Usage TV' })
     return { text: 'Usage TV switched on.' }
   })
@@ -269,6 +366,7 @@ export const register: Register = on => {
 
   on('ui.render', { component: 'Pane', requestId: PANE }, async ($, e) => {
     const r = await read($, reading)
+    const seated = await read($, players)
     await read($, tick)
     const now = await $.clock.now()
 
@@ -282,7 +380,7 @@ export const register: Register = on => {
       if (e.props.placement === 'widget') {
         return (
           <Box flexDirection="column" alignItems="center">
-            <Svg source={tvSvg(r, minute)} alt={tvAlt(r)} width={200} height={195} />
+            <Svg source={tvSvg(r, minute, seated)} alt={tvAlt(r, seated)} width={200} height={195} />
           </Box>
         )
       }
@@ -295,7 +393,7 @@ export const register: Register = on => {
       const quest = fit.logLines > 0 ? topGap(logSvg(entries, fit.logLines, now), logHeight(fit.logLines), GAP) : undefined
       return (
         <Box flexDirection="column" alignItems="center">
-          <Svg source={tvSvg(r, minute)} alt={tvAlt(r)} width={fit.tvW} height={fit.tvH} />
+          <Svg source={tvSvg(r, minute, seated)} alt={tvAlt(r, seated)} width={fit.tvW} height={fit.tvH} />
           {chart && <Svg source={chart.source} alt={chartAlt(s, r.five?.resetsAt, minute)} width={320} height={chart.height} />}
           {quest && <Svg source={quest.source} alt={logAlt(entries)} width={320} height={quest.height} />}
         </Box>
@@ -318,6 +416,7 @@ export const register: Register = on => {
         <Text color={color(r.five?.percent)}>5HR  {bar(r.five?.percent)}</Text>
         <Text color={color(r.seven?.percent)}>7DAY {bar(r.seven?.percent)}</Text>
         <Text color={color(r.ctx?.percent)}>CTX  {bar(r.ctx?.percent)}</Text>
+        {seated.length > 0 && <Text color="yellow">PLAYERS {seated.map((p, i) => `P${i + 1} ${p.label}`).join(' · ').slice(0, 60)}</Text>}
         {(await read($, log)).slice(-6).map(one => (
           <Text dimColor={one.kind === 'tool'} color={one.status === 'fail' ? 'red' : one.kind === 'done' ? 'yellow' : undefined}>
             {one.text.slice(0, 60)}
@@ -336,6 +435,97 @@ async function push($: EngineInterface, item: LogEntry) {
   } catch {
     // ignore
   }
+}
+
+/** Seat a player on the floor, once; it's decoration, so it never gets in the way. */
+async function seat($: EngineInterface, p: Pick<Player, 'id' | 'kind' | 'label' | 'owner'>) {
+  if (p.kind === 'shell') seatedShells.add(p.id)
+  try {
+    const now = await $.clock.now()
+    await update($, players, list =>
+      list.some(one => one.id === p.id)
+        ? list
+        : [...list, { ...p, label: p.label.replace(/\s+/g, ' ').trim().slice(0, 80), character: pickCharacter(list), since: now }].slice(-MAX_PLAYERS),
+    )
+  } catch {
+    // ignore
+  }
+}
+
+/** Get these players up off the floor. */
+async function unseat($: EngineInterface, ids: readonly string[]) {
+  if (ids.length === 0) return
+  for (const id of ids) seatedShells.delete(id)
+  try {
+    await update($, players, list => list.filter(one => !ids.includes(one.id)))
+  } catch {
+    // ignore
+  }
+}
+
+const SHELL_MAX_MS = 6 * 3600_000 // a shell whose end we never heard of leaves after this
+const SHELL_SETTLE_MS = 5_000 // a shell this new may not be in the engine's in-flight list yet
+
+/**
+ * Drop players whose work is over though no event said so: an agent the
+ * session no longer runs, a shell seated longer than SHELL_MAX_MS.
+ */
+// `inFlight` is undefined when the engine didn't say, and then nothing moves.
+async function dropEndedShells($: EngineInterface, inFlight: { id: string }[] | undefined) {
+  if (inFlight === undefined || seatedShells.size === 0) return
+  try {
+    const live = new Set(inFlight.map(t => t.id))
+    const now = await $.clock.now()
+    const ended = (await read($, players))
+      .filter(p => p.kind === 'shell' && now - p.since > SHELL_SETTLE_MS && !live.has(p.id))
+      .map(p => p.id)
+    if (ended.length > 0) await unseat($, ended)
+  } catch {
+    // ignore
+  }
+}
+
+async function tidyPlayers($: EngineInterface) {
+  try {
+    const list = await read($, players)
+    // after a reload the module starts over; the floor's shells are in state
+    seatedShells.clear()
+    for (const p of list) if (p.kind === 'shell') seatedShells.add(p.id)
+    if (list.length === 0) return
+    const now = await $.clock.now()
+    const running = new Set(
+      (await $.agent.list()).filter(a => a.status === 'pending' || a.status === 'running' || a.status === 'waiting').map(a => a.id),
+    )
+    const settled = (p: Player) => now - p.since > 10_000
+    const gone = list
+      .filter(
+        p =>
+          (p.kind === 'agent' && settled(p) && !running.has(p.id)) ||
+          // a subagent's shell leaves with the subagent, whose own notification may never reach main
+          (p.kind === 'shell' && p.owner !== undefined && settled(p) && !running.has(p.owner)) ||
+          (p.kind === 'shell' && now - p.since > SHELL_MAX_MS),
+      )
+      .map(p => p.id)
+    await unseat($, gone)
+  } catch {
+    // ignore
+  }
+}
+
+/** The text of a conversation row: its text blocks, and an attachment's data. */
+function rowText(message: { content: readonly unknown[]; data?: unknown }) {
+  let text = ''
+  for (const block of message.content) {
+    if (typeof block === 'object' && block !== null && 'text' in block && typeof block.text === 'string') text += block.text
+  }
+  if (message.data !== undefined) {
+    try {
+      text += JSON.stringify(message.data).slice(0, 50_000)
+    } catch {
+      // not serializable: nothing to read
+    }
+  }
+  return text
 }
 
 /** Store a reading, add a 5-hour sample, and save the samples for later sessions. */
