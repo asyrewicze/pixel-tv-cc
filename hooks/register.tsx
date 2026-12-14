@@ -5,7 +5,7 @@ import type { LogEntry, Player, Reading, Sample } from '../types'
 import { chartAlt, chartSvg, CHART_H } from './chart'
 import { makeColors } from './make-colors.js'
 import { drawsThemes, GAP, layoutFor, opensUnasked } from './layout'
-import { firstWords, MAX_PLAYERS, modelTag, pickCharacter, taskIdsIn } from './players'
+import { firstWords, MAX_PLAYERS, modelTag, pickCharacter, playerTag, taskIdsIn } from './players'
 import { describe, heard, logAlt, logHeight, logSvg } from './questlog'
 import { SCENE } from './scene'
 import { tvAlt, tvSvg } from './tv'
@@ -416,7 +416,7 @@ export const register: Register = on => {
         <Text color={color(r.five?.percent)}>5HR  {bar(r.five?.percent)}</Text>
         <Text color={color(r.seven?.percent)}>7DAY {bar(r.seven?.percent)}</Text>
         <Text color={color(r.ctx?.percent)}>CTX  {bar(r.ctx?.percent)}</Text>
-        {seated.length > 0 && <Text color="yellow">PLAYERS {seated.map((p, i) => `P${i + 1} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(' · ').slice(0, 60)}</Text>}
+        {seated.length > 0 && <Text color="yellow">PLAYERS {seated.map((p, i) => `${playerTag(i)} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(' · ').slice(0, 60)}</Text>}
         {(await read($, log)).slice(-6).map(one => (
           <Text dimColor={one.kind === 'tool'} color={one.status === 'fail' ? 'red' : one.kind === 'done' ? 'yellow' : undefined}>
             {one.text.slice(0, 60)}

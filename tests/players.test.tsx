@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { frame } from '../hooks/font'
-import { fitLabel, floorSvg, modelTag, pickCharacter, taskIdsIn } from '../hooks/players'
+import { fitLabel, floorAlt, floorSvg, modelTag, pickCharacter, taskIdsIn } from '../hooks/players'
 
 const PANE = {
   plugin: 'pixel-tv',
@@ -63,7 +63,7 @@ test('a subagent sits down when it starts and gets up when its turn ends', async
   expect(await tvAlt($)).toContain('Nobody is playing.')
 
   await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
-  expect(await tvAlt($)).toContain('Playing: P1 Find theme files (HAIKU).') // the model agent.spawn answered
+  expect(await tvAlt($)).toContain('Playing: P2 Find theme files (HAIKU).') // the model agent.spawn answered
 
   await $.turn.complete({ ...DONE, agentId: 'a1' } as any)
   expect(await tvAlt($)).toContain('Nobody is playing.')
@@ -75,7 +75,7 @@ test('a background shell sits down and its task notification gets it up', async 
 
   await $.tool.call({ tool: 'Bash', command: 'npm run dev', description: 'Start the dev server', run_in_background: true })
   await $.tool.call({ tool: 'Bash', command: 'ls' }) // a foreground one doesn't sit
-  expect(await tvAlt($)).toContain('Playing: P1 Start the dev server.')
+  expect(await tvAlt($)).toContain('Playing: P2 Start the dev server.')
 
   await $.prompt.submit({
     text: '<task-notification><task-id>shell-7</task-id><status>completed</status></task-notification>',
@@ -90,7 +90,7 @@ test('the terminal TV lists the players', async ($, on) => {
   await $.tool.call({ tool: 'Bash', command: 'npm test -- --watch', run_in_background: true })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /PLAYERS/ }))?.text).toContain('P1 npm test --')
+  expect((await ui.find({ type: 'Text', text: /PLAYERS/ }))?.text).toContain('P2 npm test --')
   await ui.unmount()
 })
 
@@ -125,7 +125,7 @@ test("a subagent's background shell gets up when its notification reaches the su
   engine(on, ['a1'])
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'sleep 55', description: 'Wait 55 seconds', run_in_background: true, agentId: 'a1' } as any)
-  expect(await tvAlt($)).toContain('P1 Wait 55 seconds')
+  expect(await tvAlt($)).toContain('P2 Wait 55 seconds')
 
   await $.session.append(notice('shell-7', 'a1') as any)
   expect(await tvAlt($)).toContain('Nobody is playing.')
@@ -137,7 +137,7 @@ test("a subagent's shell leaves with the subagent when no notification comes", a
   engine(on, running, () => now)
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   await $.tool.call({ tool: 'Bash', command: 'sleep 55', run_in_background: true, agentId: 'a1' } as any)
-  expect(await tvAlt($)).toContain('P1 sleep 55')
+  expect(await tvAlt($)).toContain('P2 sleep 55')
 
   // the subagent is gone a minute later; the next tidy takes its shell too
   running.length = 0
@@ -167,7 +167,7 @@ test('a shell missing from the in-flight list when a turn stops gets up', async 
   // still in flight, or the engine didn't say: it stays
   await $.classic.Stop({ stop_hook_active: false, background_tasks: [{ id: 'shell-7', type: 'shell', status: 'running', description: '' }] })
   await $.classic.Stop({ stop_hook_active: false })
-  expect(await tvAlt($)).toContain('P1 Sleep for 55 seconds')
+  expect(await tvAlt($)).toContain('P2 Sleep for 55 seconds')
 
   // gone from the list: it gets up even though its notification never came
   await $.classic.Stop({ stop_hook_active: false, background_tasks: [] })
@@ -200,8 +200,13 @@ test("an agent seated by its first turn still gets its model when the spawn answ
   await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
   // the subagent's first turn can start before agent.spawn resolves: it sits down without a model
   await $.turn.start({ turnId: 't1', agentId: 'a1' } as any)
-  expect(await tvAlt($)).toContain('Playing: P1 agent a1.')
+  expect(await tvAlt($)).toContain('Playing: P2 agent a1.')
 
   await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
-  expect(await tvAlt($)).toContain('Playing: P1 agent a1 (HAIKU).')
+  expect(await tvAlt($)).toContain('Playing: P2 agent a1 (HAIKU).')
+})
+
+test('players are numbered from P2, since P1 is the person', () => {
+  const p = (id: string, character: string) => ({ id, label: id, kind: 'agent' as const, character, since: 0 })
+  expect(floorAlt([p('a', 'penguin'), p('b', 'knight')])).toBe('Playing: P2 a, P3 b.')
 })

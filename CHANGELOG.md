@@ -6,7 +6,11 @@ All notable changes to Pixel TV are listed here. Versions follow [semantic versi
 
 ### Added
 
-- Each subagent's player shows the model it runs on beside its tag, such as `P1 HAIKU 5.5`. The terminal's `PLAYERS` line and the TV's alt text name it too ([#12](https://github.com/asyrewicze/pixel-tv-cc/pull/12)).
+- Each subagent's player shows the model it runs on beside its tag, such as `P2 HAIKU 5.5`. The terminal's `PLAYERS` line and the TV's alt text name it too ([#12](https://github.com/asyrewicze/pixel-tv-cc/pull/12)).
+
+### Changed
+
+- Players on the RUNNING AGENTS floor are numbered from P2. P1 is you, as on the TV's `PLAYER 1 STATUS` screen and in the quest log's `P1:` lines ([#12](https://github.com/asyrewicze/pixel-tv-cc/pull/12)).
 
 ### Fixed
 

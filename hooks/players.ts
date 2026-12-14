@@ -12,6 +12,9 @@ export const MAX_PLAYERS = 12
 
 const ORDER = ['penguin', 'knight', 'plumber', 'dragon', 'monster']
 
+/** The tag of the player in seat `i` (from 0): P1 is the person, so the floor starts at P2. */
+export const playerTag = (i: number) => `P${i + 2}`
+
 /** The character a newcomer plays: the first nobody at the table has, in a fixed order. */
 export const pickCharacter = (list: readonly Player[]) => {
   const taken = new Set(list.map(p => p.character))
@@ -117,8 +120,8 @@ export const floorSvg = (players: readonly Player[]) => {
     }
     svg += `<g transform="translate(${x} ${y})">${seatedArt(c)}</g>`
     svg += pad(cx, SIT - 10, `mash${i % 2 ? ' mash2' : ''}`)
-    // the tag above the head: P1, and for an agent the model it runs on
-    const tag = `P${i + 1}`
+    // the tag above the head: P2 and on, and for an agent the model it runs on
+    const tag = playerTag(i)
     const model = fitLabel(modelTag(p.model), maxChars - tag.length - 1)
     const head = model ? `${tag} ${model}` : tag
     const hx = Math.round(cx - textW(head, 1.5) / 2)
@@ -141,4 +144,4 @@ export const floorSvg = (players: readonly Player[]) => {
 export const floorAlt = (players: readonly Player[]) =>
   players.length === 0
     ? 'Nobody is playing.'
-    : `Playing: ${players.map((p, i) => `P${i + 1} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(', ')}.`
+    : `Playing: ${players.map((p, i) => `${playerTag(i)} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(', ')}.`
