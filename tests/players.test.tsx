@@ -194,3 +194,14 @@ test("an agent's model sits beside its P tag; a shell has none", () => {
   expect(withModel).toContain('fill="#7cb8b8"') // the model's tag
   expect(without).not.toContain('fill="#7cb8b8"')
 })
+
+test("an agent seated by its first turn still gets its model when the spawn answers", async ($, on) => {
+  engine(on, ['a1'])
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  // the subagent's first turn can start before agent.spawn resolves: it sits down without a model
+  await $.turn.start({ turnId: 't1', agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('Playing: P1 agent a1.')
+
+  await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
+  expect(await tvAlt($)).toContain('Playing: P1 agent a1 (HAIKU).')
+})

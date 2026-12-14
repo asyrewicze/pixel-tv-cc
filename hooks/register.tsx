@@ -442,11 +442,16 @@ async function seat($: EngineInterface, p: Pick<Player, 'id' | 'kind' | 'label' 
   if (p.kind === 'shell') seatedShells.add(p.id)
   try {
     const now = await $.clock.now()
-    await update($, players, list =>
-      list.some(one => one.id === p.id)
-        ? list
-        : [...list, { ...p, label: p.label.replace(/\s+/g, ' ').trim().slice(0, 80), character: pickCharacter(list), since: now }].slice(-MAX_PLAYERS),
-    )
+    await update($, players, list => {
+      const at = list.findIndex(one => one.id === p.id)
+      if (at >= 0) {
+        // A subagent's first turn can seat it before agent.spawn resolves with
+        // its model: keep the seat and add the model it was missing.
+        const seated = list[at]!
+        return p.model && !seated.model ? list.map((one, i) => (i === at ? { ...one, model: p.model } : one)) : list
+      }
+      return [...list, { ...p, label: p.label.replace(/\s+/g, ' ').trim().slice(0, 80), character: pickCharacter(list), since: now }].slice(-MAX_PLAYERS)
+    })
   } catch {
     // ignore
   }

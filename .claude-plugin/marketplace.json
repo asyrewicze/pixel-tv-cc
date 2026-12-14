@@ -6,7 +6,7 @@
     {
       "name": "pixel-tv",
       "source": "./",
-      "description": "An animated 8-bit, console-era theme with a pixel CRT TV pane showing your 5-hour, 7-day and context usage",
+      "description": "An animated 8-bit, console-era theme with a pixel CRT TV pane showing your 5-hour, 7-day and context usage and the agents at work",
       "category": "themes",
       "tags": ["theme", "pixel-art", "8-bit", "usage"]
     }
