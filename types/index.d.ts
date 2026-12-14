@@ -16,6 +16,19 @@ export type LogEntry = {
   status?: 'run' | 'ok' | 'fail'
 }
 
+/** A subagent, background shell or scheduled task, seated in front of the TV while it runs. */
+export type Player = {
+  /** the agent's id, the shell's background task id, or the scheduled turn's own */
+  id: string
+  label: string
+  kind: 'agent' | 'shell' | 'task'
+  /** which seated character plays it (characters.ts SEATED) */
+  character: string
+  since: number
+  /** for a shell a subagent started: that agent's id, so the shell leaves with it */
+  owner?: string
+}
+
 declare module 'claude-code' {
   interface PluginState {
     'pixel-tv': {
@@ -23,6 +36,7 @@ declare module 'claude-code' {
       tick: number
       samples: Shaped<Sample[]>
       log: Shaped<LogEntry[]>
+      players: Shaped<Player[]>
     }
   }
 }

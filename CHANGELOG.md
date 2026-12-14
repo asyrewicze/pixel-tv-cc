@@ -2,6 +2,19 @@
 
 All notable changes to Pixel TV are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.5.0] - 2026-12-14
+
+### Added
+
+- A **RUNNING AGENTS** window under the TV. Pixel players sit down with controllers while work runs in the background: one for each subagent, background shell and scheduled task, labeled with its name. Three are seated at a time, and `+N` counts the rest ([#10](https://github.com/asyrewicze/pixel-tv-cc/pull/10)).
+- Players get up when their work ends: a subagent when its turn ends, a shell when its task notification arrives in any conversation, when it is no longer among the running background work as a turn stops, or when the subagent that started it is done ([#10](https://github.com/asyrewicze/pixel-tv-cc/pull/10)).
+- `/tv clear` empties the floor ([#10](https://github.com/asyrewicze/pixel-tv-cc/pull/10)).
+- In a terminal, the text TV lists the players on a `PLAYERS` line ([#10](https://github.com/asyrewicze/pixel-tv-cc/pull/10)).
+
+### Changed
+
+- The grey console, cartridge and controller under the TV are gone. The RUNNING AGENTS window takes their place ([#10](https://github.com/asyrewicze/pixel-tv-cc/pull/10)).
+
 ## [0.4.2] - 2026-11-25
 
 ### Fixed
@@ -60,6 +73,7 @@ First release, as nes-tv.
 - Shell commands in the quest log show what they do, without leading settings, `cd` steps or full paths.
 - A text version of the pane for terminals.
 
+[0.5.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/10
 [0.4.2]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.4.2
 [0.4.1]: https://github.com/asyrewicze/pixel-tv-cc/pull/4
 [0.4.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/3
