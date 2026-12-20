@@ -219,7 +219,7 @@ export const register: Register = on => {
         const seated = (await read($, players)).some(p => p.id === id)
         if (!seated) {
           const info = (await $.agent.list()).find(one => one.id === id)
-          if (info) await seat($, { id, kind: 'agent', label: info.name || info.description || info.type })
+          if (info) await seat($, { id, kind: 'agent', label: info.name || info.description || info.type, model: info.model })
         }
       } catch {
         // decoration

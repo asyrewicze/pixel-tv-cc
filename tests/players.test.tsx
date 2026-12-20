@@ -19,7 +19,7 @@ const PANE = {
 
 const DONE = { answer: 'done', durationMs: 1000, isAborted: false, turnId: 't1', reason: 'answer', category: null, explanation: null, text: 'done' }
 
-const engine = (on: any, running: string[] = [], now = () => Date.parse('2029-12-31T20:00:00Z')) => {
+const engine = (on: any, running: string[] = [], now = () => Date.parse('2029-12-31T20:00:00Z'), listed?: string) => {
   on('command.register', () => ({ value: { command: 'tv' } }))
   on('ui.open', () => ({ value: { isPlaced: true } }))
   on('clock.every', () => ({ value: {} }))
@@ -30,7 +30,7 @@ const engine = (on: any, running: string[] = [], now = () => Date.parse('2029-12
   on('store.get', () => ({ value: undefined }))
   on('store.set', () => ({ value: undefined }))
   on('agent.list', () => ({
-    value: running.map(id => ({ id, description: `agent ${id}`, type: 'Explore', status: 'running', kind: 'local_agent' })),
+    value: running.map(id => ({ id, description: `agent ${id}`, type: 'Explore', status: 'running', kind: 'local_agent', ...(listed ? { model: listed } : {}) })),
   }))
   on('agent.spawn', () => ({ model: 'haiku', agentId: 'a1' }))
   on('prompt.submit', (_: unknown, e: any) => ({ text: e.text }))
@@ -204,6 +204,19 @@ test("an agent seated by its first turn still gets its model when the spawn answ
 
   await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
   expect(await tvAlt($)).toContain('Playing: P2 agent a1 (HAIKU).')
+})
+
+test('an agent woken for another turn sits back down with its model', async ($, on) => {
+  engine(on, ['a1'], undefined, 'claude-haiku-5-5')
+  await $.session.start({ cwd: '/', surface: 'desktop', isInteractive: true })
+  await $.agent.spawn({ prompt: 'look around', description: 'Find theme files', subagentType: 'Explore' } as any)
+  await $.turn.complete({ ...DONE, agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('Nobody is playing.')
+
+  // its resume is answered before its turn starts, so only turn.start seats it
+  await $.agent.spawn({ prompt: 'and again', description: 'Find theme files', subagentType: 'Explore', resume: { agentId: 'a1' } } as any)
+  await $.turn.start({ turnId: 't2', agentId: 'a1' } as any)
+  expect(await tvAlt($)).toContain('Playing: P2 agent a1 (HAIKU 5.5).')
 })
 
 test('players are numbered from P2, since P1 is the person', () => {
