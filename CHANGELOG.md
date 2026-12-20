@@ -6,7 +6,7 @@ All notable changes to Pixel TV are listed here. Versions follow [semantic versi
 
 ### Fixed
 
-- A subagent woken for another turn, such as by a follow-up message, shows its model again when it sits back down. Before, only its name and tag came back ([#14](https://github.com/asyrewicze/pixel-tv-cc/pull/14)).
+- A subagent woken for another turn, such as by a follow-up message, shows its model again when it sits back down. Before, only its name and tag came back ([#15](https://github.com/asyrewicze/pixel-tv-cc/issues/15), [#14](https://github.com/asyrewicze/pixel-tv-cc/pull/14)).
 
 ## [0.6.0] - 2026-12-14
 
