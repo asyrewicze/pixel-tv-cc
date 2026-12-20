@@ -2,6 +2,12 @@
 
 All notable changes to Pixel TV are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.6.1] - 2026-12-20
+
+### Fixed
+
+- A subagent woken for another turn, such as by a follow-up message, shows its model again when it sits back down. Before, only its name and tag came back ([#14](https://github.com/asyrewicze/pixel-tv-cc/pull/14)).
+
 ## [0.6.0] - 2026-12-14
 
 ### Added
@@ -87,6 +93,7 @@ First release, as nes-tv.
 - Shell commands in the quest log show what they do, without leading settings, `cd` steps or full paths.
 - A text version of the pane for terminals.
 
+[0.6.1]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.1
 [0.6.0]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/10
 [0.4.2]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.4.2
