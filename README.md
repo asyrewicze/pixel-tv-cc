@@ -66,6 +66,24 @@ In the desktop app, where `/plugin` does not run: click **+** next to the prompt
 
 The 5-hour and 7-day meters fill in after Claude's first reply, and only on a subscription plan.
 
+## Updating
+
+Claude Code doesn't update plugins from third-party marketplaces on its own unless you turn that on. To get the latest version, refresh the marketplace, then update the plugin:
+
+```bash
+claude plugin marketplace update pixel-tv-cc
+```
+
+```bash
+claude plugin update pixel-tv@pixel-tv-cc
+```
+
+Then start a new session to load it. If the desktop app's **Update** button is greyed out though a newer version is out, run the same two commands.
+
+To update automatically from then on, run `/plugin` in a terminal session, open the **Marketplaces** tab, select `pixel-tv-cc` and turn on auto-update.
+
+The [changelog](CHANGELOG.md) lists what's new in each version.
+
 ## Developing
 
 Run Claude Code with the folder loaded directly:
