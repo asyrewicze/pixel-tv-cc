@@ -1,7 +1,7 @@
 import { expect, test } from 'claude-code/testing'
 
 import { frame } from '../hooks/font'
-import { fitLabel, floorAlt, floorSvg, modelTag, pickCharacter, taskIdsIn } from '../hooks/players'
+import { fitLabel, floorAlt, floorSvg, modelTag, pickCharacter, playerNote, taskIdsIn } from '../hooks/players'
 
 const PANE = {
   plugin: 'pixel-tv',
@@ -75,7 +75,7 @@ test('a background shell sits down and its task notification gets it up', async 
 
   await $.tool.call({ tool: 'Bash', command: 'npm run dev', description: 'Start the dev server', run_in_background: true })
   await $.tool.call({ tool: 'Bash', command: 'ls' }) // a foreground one doesn't sit
-  expect(await tvAlt($)).toContain('Playing: P2 Start the dev server.')
+  expect(await tvAlt($)).toContain('Playing: P2 Start the dev server (SHELL).')
 
   await $.prompt.submit({
     text: '<task-notification><task-id>shell-7</task-id><status>completed</status></task-notification>',
@@ -90,7 +90,7 @@ test('the terminal TV lists the players', async ($, on) => {
   await $.tool.call({ tool: 'Bash', command: 'npm test -- --watch', run_in_background: true })
 
   const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
-  expect((await ui.find({ type: 'Text', text: /PLAYERS/ }))?.text).toContain('P2 npm test --')
+  expect((await ui.find({ type: 'Text', text: /PLAYERS/ }))?.text).toContain('P2 npm test -- (SHELL)')
   await ui.unmount()
 })
 
@@ -187,12 +187,21 @@ test('model ids and aliases read as a short tag', () => {
   expect(modelTag(undefined)).toBe('')
 })
 
-test("an agent's model sits beside its P tag; a shell has none", () => {
+test("an agent's model sits beside its P tag", () => {
   const p = (id: string, character: string, model?: string) => ({ id, label: id, kind: 'agent' as const, character, since: 0, model })
   const withModel = floorSvg([p('a', 'penguin', 'claude-haiku-5-5')]).svg
   const without = floorSvg([p('a', 'penguin')]).svg
   expect(withModel).toContain('fill="#7cb8b8"') // the model's tag
   expect(without).not.toContain('fill="#7cb8b8"')
+})
+
+test('a shell is tagged SHELL, so its missing model does not look like a bug', () => {
+  const shell = { id: 's', label: 'job', kind: 'shell' as const, character: 'penguin', since: 0 }
+  expect(playerNote(shell)).toBe('SHELL')
+  expect(playerNote({ kind: 'agent' })).toBe('') // an agent whose model isn't known yet
+  expect(playerNote({ kind: 'task' })).toBe('')
+  expect(floorSvg([shell]).svg).toContain('fill="#7cb8b8"')
+  expect(floorAlt([shell])).toBe('Playing: P2 job (SHELL).')
 })
 
 test("an agent seated by its first turn still gets its model when the spawn answers", async ($, on) => {

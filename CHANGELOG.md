@@ -2,6 +2,12 @@
 
 All notable changes to Pixel TV are listed here. Versions follow [semantic versioning](https://semver.org/).
 
+## [0.6.2] - 2026-12-20
+
+### Fixed
+
+- A background shell's player is tagged `SHELL`, such as `P2 SHELL`, so it isn't mistaken for a subagent whose model is missing. The terminal's `PLAYERS` line and the TV's alt text say so too ([#18](https://github.com/asyrewicze/pixel-tv-cc/issues/18), [#19](https://github.com/asyrewicze/pixel-tv-cc/pull/19)).
+
 ## [0.6.1] - 2026-12-20
 
 ### Fixed
@@ -93,6 +99,7 @@ First release, as nes-tv.
 - Shell commands in the quest log show what they do, without leading settings, `cd` steps or full paths.
 - A text version of the pane for terminals.
 
+[0.6.2]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.2
 [0.6.1]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.1
 [0.6.0]: https://github.com/asyrewicze/pixel-tv-cc/releases/tag/v0.6.0
 [0.5.0]: https://github.com/asyrewicze/pixel-tv-cc/pull/10

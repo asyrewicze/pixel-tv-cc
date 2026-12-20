@@ -53,6 +53,15 @@ export const modelTag = (model: string | undefined) => {
   return clean(`${family} ${version}`).replace(/\s+/g, ' ').trim()
 }
 
+/** What a player is, beside its P tag: SHELL for a background shell, else the model it runs on. */
+export const playerNote = (p: Pick<Player, 'kind' | 'model'>) => (p.kind === 'shell' ? 'SHELL' : modelTag(p.model))
+
+/** A player in words, for the alt text and the terminal: `P2 Find theme files (HAIKU 5.5)`. */
+export const playerWords = (p: Player, i: number) => {
+  const note = playerNote(p)
+  return `${playerTag(i)} ${p.label}${note ? ` (${note})` : ''}`
+}
+
 /** Every background task id a task notification names (`<task-id>` tags). */
 export const taskIdsIn = (text: string) => [...text.matchAll(/<task-id>\s*([^<\s]+)\s*<\/task-id>/g)].map(m => m[1]!)
 
@@ -120,13 +129,13 @@ export const floorSvg = (players: readonly Player[]) => {
     }
     svg += `<g transform="translate(${x} ${y})">${seatedArt(c)}</g>`
     svg += pad(cx, SIT - 10, `mash${i % 2 ? ' mash2' : ''}`)
-    // the tag above the head: P2 and on, and for an agent the model it runs on
+    // the tag above the head: P2 and on, then an agent's model or SHELL
     const tag = playerTag(i)
-    const model = fitLabel(modelTag(p.model), maxChars - tag.length - 1)
-    const head = model ? `${tag} ${model}` : tag
+    const note = fitLabel(playerNote(p), maxChars - tag.length - 1)
+    const head = note ? `${tag} ${note}` : tag
     const hx = Math.round(cx - textW(head, 1.5) / 2)
     svg += textEl(tag, hx, y - 10, '#f8b800', 1.5)
-    if (model) svg += textEl(model, hx + (tag.length + 1) * 6, y - 10, '#7cb8b8', 1.5)
+    if (note) svg += textEl(note, hx + (tag.length + 1) * 6, y - 10, '#7cb8b8', 1.5)
     const label = fitLabel(p.label, maxChars) || p.kind.toUpperCase()
     svg += textEl(label, Math.round(cx - textW(label, 1.5) / 2), LABEL_Y, '#fcfcfc', 1.5)
   })
@@ -144,4 +153,4 @@ export const floorSvg = (players: readonly Player[]) => {
 export const floorAlt = (players: readonly Player[]) =>
   players.length === 0
     ? 'Nobody is playing.'
-    : `Playing: ${players.map((p, i) => `${playerTag(i)} ${p.label}${p.model ? ` (${modelTag(p.model)})` : ''}`).join(', ')}.`
+    : `Playing: ${players.map(playerWords).join(', ')}.`
