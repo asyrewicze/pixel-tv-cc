@@ -6,7 +6,7 @@ All notable changes to Pixel TV are listed here. Versions follow [semantic versi
 
 ### Fixed
 
-- A background shell's player is tagged `SHELL`, such as `P2 SHELL`, so it isn't mistaken for a subagent whose model is missing. The terminal's `PLAYERS` line and the TV's alt text say so too.
+- A background shell's player is tagged `SHELL`, such as `P2 SHELL`, so it isn't mistaken for a subagent whose model is missing. The terminal's `PLAYERS` line and the TV's alt text say so too ([#18](https://github.com/asyrewicze/pixel-tv-cc/issues/18), [#19](https://github.com/asyrewicze/pixel-tv-cc/pull/19)).
 
 ## [0.6.1] - 2026-12-20
 
